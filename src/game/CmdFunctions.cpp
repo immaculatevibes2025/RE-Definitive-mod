@@ -3206,8 +3206,8 @@ int g_wardrobeSaturnPending = 0;    // Mod: the Saturn closet was chosen
 
 void FUN_0040c560(int param)
 {
-    // Mod: the Saturn release's own outfits (em1034 / em1035, converted from
-    // its EM1032 / EM1033 - tools/saturn/satcostume.py). The wardrobe's third
+    // Mod: the Saturn release's own outfits (em1061 / em1161, from
+    // its EM1032 / EM1033, copied by the asset migrator). The wardrobe's third
     // closet (RoomInit.cpp wardrobe_saturn_setup) raises
     // g_wardrobeSaturnPending, and the outfit it sets is variant 2. Not in the
     // Director's Cut, which has its own wardrobe and models.

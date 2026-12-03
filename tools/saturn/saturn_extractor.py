@@ -8,7 +8,6 @@ written into the game's USA folder:
 
     ENEMY\\em1016/em1116.emd (+ tk1016/tk1116)  Tick         (tick2pc.py)
     ENEMY\\em1017/em1117.emd                     Zombie Wesker (tick2pc.py)
-    ENEMY\\em1034/em1035.emd (+ st1034/st1035)  Saturn outfits (satcostume.py)
     BATTLE\\ROOM8010-80F0.RDT                    Battle Game rooms (battle2pc.py)
     SOUND\\battle.wav, battle_rank.wav           Battle Game music (satbgm.py)
     SOUND\\TK_*.wav                              Tick sounds (ticksnd.py)
@@ -184,10 +183,8 @@ def run(disc_path, game, log):
         for n in ("1016", "1116"):              # Director's Cut mode reads these names
             shutil.copyfile(os.path.join(tmp, "em%s.emd" % n), os.path.join(enemy, "tk%s.emd" % n))
 
-        tool("Converting the Saturn outfits...", "satcostume.py", os.path.join(sat, "ENEMY"), tmp)
-        for n in ("1034", "1035"):
-            shutil.copyfile(os.path.join(tmp, "em%s.emd" % n), os.path.join(enemy, "em%s.emd" % n))
-            shutil.copyfile(os.path.join(tmp, "em%s.emd" % n), os.path.join(enemy, "st%s.emd" % n))
+        # (The Saturn outfits come from the asset migrator's Saturn tab:
+        # EM1061 / EM1161, used by the costume room and the BONUS screen.)
 
         tool("Building the Battle Game rooms...", "battle2pc.py",
              os.path.join(sat, "STAGE8"), usa, out_dir(usa, "BATTLE"))

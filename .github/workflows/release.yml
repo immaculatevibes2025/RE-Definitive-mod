@@ -148,7 +148,7 @@ jobs:
         run: |
           python -m pip install numpy pillow pyinstaller
           $data = @()
-          foreach ($f in 'battle2pc.py','battle_title.py','title_menu.py','option_tabs.py','satbgm.py','satcostume.py','tick2pc.py','ticksnd.py') { $data += @('--add-data', "$f;.") }
+          foreach ($f in 'battle2pc.py','battle_title.py','title_menu.py','option_tabs.py','satbgm.py','tick2pc.py','ticksnd.py') { $data += @('--add-data', "$f;.") }
           $ico = "$env:GITHUB_WORKSPACE/src/platform/win32/residentevil.ico"
           python -m PyInstaller --noconfirm --clean --onefile --windowed --name "RE1 Saturn Extractor" --icon $ico --add-data "$ico;." --paths . --hidden-import satlz --hidden-import satmodel --hidden-import satsnd --hidden-import satseq --hidden-import tick2pc --hidden-import numpy --hidden-import PIL.Image --hidden-import wave --hidden-import fractions @data saturn_extractor.py
           if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }

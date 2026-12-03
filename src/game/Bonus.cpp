@@ -28,6 +28,11 @@ extern void Flg_on(int baseAddr, unsigned int bitIndex);   // 0x00473ef0, CmdFun
 #define BONUS_FILE_SIZE   32
 #define BONUS_VERSION     1
 
+// Mod: config.ini [Bonus] UnlockAll=1 - every installed outfit and every bonus
+// weapon is unlocked, for testing. Only read: bonus.dat's unlock bits are left
+// as they are.
+bool g_bBonusUnlockAll = false;
+
 static int           s_loaded = 0;
 static unsigned char s_outfitUnlocked = 0;
 static unsigned char s_weaponUnlocked = 0;
@@ -114,9 +119,8 @@ const char* bonus_character_name(int character)
 }
 
 // One candidate location of an outfit's model: the row, the tree and the file
-// to probe there. Up to three per outfit, tried in order: for Saturn, the
-// Definitive Mod's own (the Saturn Extractor's em1034 / em1035), then the
-// migrated base-tree copy, then the release's own overlay.
+// to probe there, tried in order: the migrated base-tree copy first, then
+// the release's own overlay for a tree migrated before the copy existed.
 struct OutfitSource {
     int         row;        // g_emdPathTable row, -1 ends the list
     const char* overlay;    // "" = base tree
@@ -137,9 +141,8 @@ static const OutfitDef kOutfits[BONUS_CHAR_COUNT][BONUS_OUTFIT_COUNT] = {
         { { { EMD_ROW_CHRIS_PC,     "",       "Enemy/EM1032.EMD" }, NO_SOURCE, NO_SOURCE } },
         { { { EMD_ROW_DC_CHRIS,     "",       "Enemy/EM1052.EMD" },
             { EMD_ROW_CHRIS_PC,     "DC",     "Enemy/EM1032.EMD" }, NO_SOURCE } },
-        { { { EMD_ROW_MOD_SATURN_CHRIS, "",   "Enemy/EM1034.EMD" },
-            { EMD_ROW_SATURN_CHRIS, "",       "Enemy/EM1061.EMD" },
-            { EMD_ROW_SATURN_CHRIS, "SATURN", "Enemy/EM1061.EMD" } } },
+        { { { EMD_ROW_SATURN_CHRIS, "",       "Enemy/EM1061.EMD" },
+            { EMD_ROW_SATURN_CHRIS, "SATURN", "Enemy/EM1061.EMD" }, NO_SOURCE } },
     },
     {   // Jill
         NO_OUTFIT,
@@ -147,9 +150,8 @@ static const OutfitDef kOutfits[BONUS_CHAR_COUNT][BONUS_OUTFIT_COUNT] = {
         { { { EMD_ROW_JILL_PC,      "",       "Enemy/EM1033.EMD" }, NO_SOURCE, NO_SOURCE } },
         { { { EMD_ROW_DC_JILL,      "",       "Enemy/EM1053.EMD" },
             { EMD_ROW_JILL_PC,      "DC",     "Enemy/EM1033.EMD" }, NO_SOURCE } },
-        { { { EMD_ROW_DC_REBECCA_OVERLAY, "", "Enemy/EM1035.EMD" },   // the base tree's: the mod's Saturn Jill
-            { EMD_ROW_SATURN_JILL,  "",       "Enemy/EM1161.EMD" },
-            { EMD_ROW_SATURN_JILL,  "SATURN", "Enemy/EM1161.EMD" } } },
+        { { { EMD_ROW_SATURN_JILL,  "",       "Enemy/EM1161.EMD" },
+            { EMD_ROW_SATURN_JILL,  "SATURN", "Enemy/EM1161.EMD" }, NO_SOURCE } },
     },
     {   // Rebecca: only the Director's Cut drew her a second outfit
         NO_OUTFIT,
@@ -215,9 +217,6 @@ int bonus_outfit_model(int character, int outfit, BonusModel* out)
     return 1;
 }
 
-// Mod: config.ini [Bonus] UnlockAll=1 - every installed outfit can be worn,
-// for testing. Only read here: bonus.dat's unlock bits are left as they are.
-bool g_bBonusUnlockAll = false;
 
 // Mod: one of the outfit's model files is on disk (locked or not).
 int bonus_outfit_installed(int character, int outfit)
@@ -314,6 +313,7 @@ int bonus_weapon_unlocked(int weapon)
 {
     bonus_load();
     if (weapon < 0 || weapon >= BONUS_WEAPON_COUNT) return 0;
+    if (g_bBonusUnlockAll) return 1;            // Mod: config.ini [Bonus] UnlockAll
     return (s_weaponUnlocked & (1 << weapon)) != 0;
 }
 

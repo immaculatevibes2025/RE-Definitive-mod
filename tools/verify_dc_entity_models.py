@@ -187,7 +187,7 @@ def port_emd_table():
     """
     path = os.path.join(REPO, 'src', 'game', 'EntityModelLoader.cpp')
     text = open(path, encoding='utf-8', errors='replace').read()
-    start = text.index('g_emdPathTable[113][17] = {')
+    start = text.index('g_emdPathTable[112][17] = {')
     end = text.index('};', start)
     entries = re.findall(r'"([^"]+)"', text[start:end])
     if len(entries) != 112:

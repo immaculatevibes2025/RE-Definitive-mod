@@ -85,16 +85,15 @@ static void wardrobe_set_message(int slot)
     *(unsigned short*)(e + 6) = 0;
 }
 
-// The Saturn outfit only exists once the Saturn Extractor has built it from
-// the player's own Saturn disc (enemy/em1034/em1035, st1034/st1035 in the DC).
+// The Saturn outfit only exists once the asset migrator's Saturn tab has
+// copied it from the player's own disc (enemy/em1061 / em1161, base tree).
 // Without it the third rack stays the room's ordinary "just clothes" one.
 static int saturn_outfit_available(void)
 {
     static int s_have[2] = { -1, -1 };
     const int jill = g_playerEntity.id & 1;
     if (s_have[jill] < 0) {
-        const char* path = g_bDcMode ? (jill ? "enemy/st1035.emd" : "enemy/st1034.emd")
-                                     : (jill ? "enemy/em1035.emd" : "enemy/em1034.emd");
+        const char* path = jill ? "enemy/em1161.emd" : "enemy/em1061.emd";
         s_have[jill] = mod_asset_exists(path) ? 1 : 0;
     }
     return s_have[jill];

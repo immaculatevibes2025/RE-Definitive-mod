@@ -60,8 +60,7 @@
 #define EMD_ROW_SATURN_CHRIS       109   // enemy/em1061.emd
 #define EMD_ROW_SATURN_JILL        110   // enemy/em1161.emd
 #define EMD_ROW_DC_REBECCA_OVERLAY 111   // enemy/em1035.emd, the DC overlay's own name
-#define EMD_ROW_MOD_SATURN_CHRIS   112   // enemy/em1034.emd, the Saturn Extractor's Chris (Definitive Mod)
-#define EMD_ROW_COUNT              113
+#define EMD_ROW_COUNT              112
 
 // Where an outfit's model is: a g_emdPathTable row, and the tree it must be
 // read from. `overlay` is "" for the base tree and never NULL - the load has to

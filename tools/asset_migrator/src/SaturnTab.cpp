@@ -58,7 +58,7 @@ SaturnTab::SaturnTab(QWidget* parent) : QWidget(parent) {
     auto* note = new QLabel(
         tr("Builds the Sega Saturn extras from your own Resident Evil (Saturn) "
            "disc image (.cue, .bin or .iso): the Ticks, Zombie Wesker, the "
-           "Saturn outfits, the Battle Game rooms and music and the Tick "
+           "Battle Game rooms and music and the Tick "
            "sounds. Everything is written into <output folder>/USA.\n\n"
            "Run the PC Assets tab first. This tab uses \"%1\", which must be "
            "next to this program.").arg(QString::fromLatin1(kExtractorName)),

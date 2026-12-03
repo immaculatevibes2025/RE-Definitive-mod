@@ -22,6 +22,7 @@
 #include "../system/AssetPath.h"
 #include "../system/ConfigFile.h"   // Mod: bindings save to config.ini
 #include "game/Bonus.h"             // Mod: the title's Bonus screen
+#include "game/BioCard.h"           // g_itemboxSlots (the Bonus weapon preview)
 
 // Mod: the title screen's OPTIONS > CONTROLS opens this menu (VideoMenu.cpp,
 // title_options_state). At the title no player model, weapon animation or room
@@ -871,7 +872,7 @@ void options_init_keybind_display(void)
 
 
 // Mod: the Bonus screen's cursor (see bonus_update below).
-static int s_bonPanel = 1;          // 0 EXIT, 1-3 CHRIS / JILL / REBECCA
+static int s_bonPanel = 1;          // 0 EXIT, 1-3 CHRIS / JILL / REBECCA, 4 WEAPONS
 static int s_bonFocus = 0;          // 0 the left rows, 1 the list
 
 // ============================================================================
@@ -889,7 +890,7 @@ void options_render_cursor(void)
     if (g_optBonusMode) {               // Mod: Bonus - one full-width row each
         hl.textureId = 0x40000000;
         hl.x = (short)(12 - g_ScreenOffsetX);
-        hl.y = (short)(29 + 12 * s_bonPanel + 1 - g_ScreenOffsetY);   // option_tabs.py --bonus
+        hl.y = (short)(17 + 12 * s_bonPanel + 1 - g_ScreenOffsetY);
         hl.w = 115;
         hl.h = 10;
         hl.r = hl.g = hl.b = (s_bonFocus == 0) ? 112 : 56;   // dimmer while in the list
@@ -967,8 +968,9 @@ static void options_render_settings_tab(int tab, int active)
 
 // ============================================================================
 // Mod: the title's BONUS screen. Option Mode's own screen and plumbing
-// (g_optBonusMode): the left rows pick EXIT / CHRIS / JILL / REBECCA, the
-// right column lists that character's outfits, and the portrait box shows the highlighted outfit on the model,
+// (g_optBonusMode): the left rows pick EXIT / CHRIS / JILL / REBECCA /
+// WEAPONS, the right column lists that character's outfits (or the bonus
+// weapons), and the portrait box shows the highlighted outfit on the model,
 // turning. ACTION on an outfit wears it (Bonus.cpp, SAVE\bonus.dat): it is
 // the outfit every new game starts in, until the costume room changes it.
 // Outfits unlock as Bonus.cpp has it - by finishing the game.
@@ -982,7 +984,7 @@ extern int OptMenu_SampleKeys(void);           // VideoMenu.cpp: arrows/ENTER/ES
 #define BKEY_ESC     0x020
 
 #define BON_ROW_EXIT     0
-#define BON_PANEL_ROWS   4
+#define BON_ROW_WEAPONS  4
 static int s_bonRow = 0;            // cursor in the list
 static int s_bonPrevKeys = 0;
 
@@ -996,6 +998,12 @@ static const unsigned char kBonList[BONUS_CHAR_COUNT][BONUS_OUTFIT_COUNT] = {
     { BONUS_OUTFIT_DEFAULT, BONUS_OUTFIT_DC },
 };
 static const int kBonListCount[BONUS_CHAR_COUNT] = { 5, 5, 2 };
+static const int kBonWeaponOwner[BONUS_WEAPON_COUNT] = {
+    BONUS_CHAR_CHRIS, BONUS_CHAR_JILL, BONUS_CHAR_JILL, BONUS_CHAR_CHRIS,
+};
+static const int kBonWeaponItem[BONUS_WEAPON_COUNT] = {
+    ITEM_ROCKET_LAUNCHER, ITEM_COLT_PYTHON_MAG, ITEM_INGRAM, ITEM_MINIMI,
+};
 
 // --- Preview (the decomp's GameOptions.cpp BONUS page, fitted to the box) ---
 // Camera on +Z looking at the origin, model placed in world space. One world
@@ -1008,7 +1016,7 @@ static const int kBonListCount[BONUS_CHAR_COUNT] = { 5, 5, 2 };
 #define BON_MODEL_X   2527      // (160 - 68) px left of the centre
 #define BON_TURN_STEP 12        // of 4096 per frame
 
-static int s_bonPrevChar = -1, s_bonPrevOutfit = -1, s_bonReady = 0;
+static int s_bonPrevChar = -1, s_bonPrevOutfit = -1, s_bonPrevItem = 0, s_bonReady = 0;
 
 static void bonus_scene_setup(void)
 {
@@ -1031,14 +1039,21 @@ static void bonus_scene_setup(void)
     SetSubpixelOffset(160, 120);
 }
 
-// Load `character` wearing `outfit`.
-static void bonus_preview_load(int character, int outfit)
+// Load `character` wearing `outfit` (weaponItem: an item id held aimed, 0 none).
+static void bonus_preview_load(int character, int outfit, int weaponItem)
 {
-    if (s_bonReady && character == s_bonPrevChar && outfit == s_bonPrevOutfit) return;
+    if (s_bonReady && character == s_bonPrevChar && outfit == s_bonPrevOutfit &&
+        weaponItem == s_bonPrevItem) return;
+    const unsigned char savedEquipped = g_EquippedItemId;
+    const unsigned char savedSlotId = g_itemboxSlots[48].Id;
+    g_EquippedItemId = weaponItem != 0 ? 1 : 0;
+    if (weaponItem != 0) g_itemboxSlots[48].Id = (unsigned char)weaponItem;
     g_playerEntity.id = kBonCharModel[character];
     bonus_preview_outfit(outfit);
     SetupCharacterData();
     bonus_preview_outfit(-1);
+    g_itemboxSlots[48].Id = savedSlotId;
+    g_EquippedItemId = savedEquipped;
 
     ENTITY = (Entity*)&g_playerEntity;
     g_playerEntity.unk_8c = 0;
@@ -1054,6 +1069,7 @@ static void bonus_preview_load(int character, int outfit)
     bonus_scene_setup();
     s_bonPrevChar = character;
     s_bonPrevOutfit = outfit;
+    s_bonPrevItem = weaponItem;
     s_bonReady = 1;
 }
 
@@ -1063,8 +1079,27 @@ static void bonus_preview_draw(void)
     g_playerEntity.zoneFlags = 1;
     ENTITY = (Entity*)&g_playerEntity;
     g_playerEntity.directionAngle = (short)((g_playerEntity.directionAngle + BON_TURN_STEP) & 0xFFF);
-    g_playerEntity.attackAnim = 0;
-    Joint_move(0, g_playerEntity.animHeader, g_playerEntity.animBase, 0x400);
+    if (s_bonPrevItem == 0) {
+        g_playerEntity.attackAnim = 0;
+        Joint_move(0, g_playerEntity.animHeader, g_playerEntity.animBase, 0x400);
+    } else {
+        // The aimed pose: the last frame of the weapon file's raise motion
+        // (motion 7, or 5 for the Ingram / Minimi held at its window's end).
+        const int special = g_playerEntity.equippedWeaponId > 0x6e;
+        const int motion = special ? 5 : 7;
+        const unsigned int table = g_playerEntity.jointMoveData1;
+        unsigned int frame = *(unsigned short*)(table + motion * 4) - 1;
+        if (special) {
+            const unsigned int end = g_weaponSpecialFrameWindows[
+                ((g_playerEntity.id & 1) * 3 + ((motion - 1) & 3)) * 4 + 1];
+            if (frame > end - 1) frame = end - 1;
+        }
+        g_playerEntity.attackAnim = (unsigned char)motion;
+        g_playerEntity.animation_frame_id = (unsigned char)frame;
+        g_playerEntity.unk_bf = 0;
+        g_playerEntity.unk_8c = 0;
+        Joint_move(0, g_playerEntity.jointMoveData0, g_playerEntity.jointMoveData1, 0x400);
+    }
     EntityComputeJointWorldMatrices(g_playerEntity.unk_ca);
     EntityApplyLookAtRotation();
     options_render_entity((int)&g_playerEntity);
@@ -1072,9 +1107,11 @@ static void bonus_preview_draw(void)
 
 static int bonus_list_count(void)
 {
+    if (s_bonPanel == BON_ROW_WEAPONS) return BONUS_WEAPON_COUNT;
     return (s_bonPanel >= 1) ? kBonListCount[s_bonPanel - 1] : 0;
 }
 
+// Outfit lists: list row -> outfit, and back.
 static int bonus_row_outfit(int row)
 {
     return kBonList[s_bonPanel - 1][row];
@@ -1091,13 +1128,17 @@ static int bonus_outfit_row(int c, int outfit)
 // What the box shows for the current cursor.
 static void bonus_preview_update(void)
 {
-    if (s_bonPanel < 1) return;
-    const int c = s_bonPanel - 1;
-    int outfit = bonus_outfit_get(c);
-    if (s_bonFocus == 1 && bonus_outfit_available(c, bonus_row_outfit(s_bonRow))) {
-        outfit = bonus_row_outfit(s_bonRow);
+    if (s_bonPanel >= 1 && s_bonPanel <= 3) {
+        const int c = s_bonPanel - 1;
+        int outfit = bonus_outfit_get(c);
+        if (s_bonFocus == 1 && bonus_outfit_available(c, bonus_row_outfit(s_bonRow))) {
+            outfit = bonus_row_outfit(s_bonRow);
+        }
+        bonus_preview_load(c, outfit, 0);
+    } else if (s_bonPanel == BON_ROW_WEAPONS && s_bonFocus == 1 && bonus_weapon_unlocked(s_bonRow)) {
+        const int c = kBonWeaponOwner[s_bonRow];
+        bonus_preview_load(c, bonus_outfit_get(c), kBonWeaponItem[s_bonRow]);
     }
-    bonus_preview_load(c, outfit);
 }
 
 static void bonus_open(void)
@@ -1121,7 +1162,7 @@ static int bonus_update(void)
     if (s_bonFocus == 0) {
         if (edge & BKEY_ESC) { play_sfx(3, 5, 0); return 1; }
         if (edge & (BKEY_UP | BKEY_DOWN)) {
-            s_bonPanel = (s_bonPanel + ((edge & BKEY_UP) ? BON_PANEL_ROWS - 1 : 1)) % BON_PANEL_ROWS;
+            s_bonPanel = (s_bonPanel + ((edge & BKEY_UP) ? 4 : 1)) % 5;
             play_sfx(3, 4, 0);
             bonus_preview_update();
         }
@@ -1129,7 +1170,8 @@ static int bonus_update(void)
             if (s_bonPanel == BON_ROW_EXIT) { play_sfx(3, 5, 0); return 1; }
             play_sfx(3, 6, 0);
             s_bonFocus = 1;
-            s_bonRow = bonus_outfit_row(s_bonPanel - 1, bonus_outfit_get(s_bonPanel - 1));
+            s_bonRow = (s_bonPanel == BON_ROW_WEAPONS)
+                           ? 0 : bonus_outfit_row(s_bonPanel - 1, bonus_outfit_get(s_bonPanel - 1));
             bonus_preview_update();
         }
         return 0;
@@ -1147,13 +1189,21 @@ static int bonus_update(void)
         play_sfx(3, 4, 0);
         bonus_preview_update();
     }
-    if (edge & BKEY_CONFIRM) {
-        const int c = s_bonPanel - 1;
-        const int outfit = bonus_row_outfit(s_bonRow);
-        if (bonus_outfit_available(c, outfit)) {
-            bonus_outfit_set(c, outfit);
-            bonus_save();
-            play_sfx(3, 6, 0);
+    if (edge & (BKEY_CONFIRM | BKEY_LEFT | BKEY_RIGHT)) {
+        if (s_bonPanel == BON_ROW_WEAPONS) {
+            if (bonus_weapon_unlocked(s_bonRow)) {
+                bonus_weapon_set_enabled(s_bonRow, !bonus_weapon_enabled(s_bonRow));
+                bonus_save();
+                play_sfx(3, 6, 0);
+            }
+        } else if (edge & BKEY_CONFIRM) {
+            const int c = s_bonPanel - 1;
+            const int outfit = bonus_row_outfit(s_bonRow);
+            if (bonus_outfit_available(c, outfit)) {
+                bonus_outfit_set(c, outfit);
+                bonus_save();
+                play_sfx(3, 6, 0);
+            }
         }
     }
     return 0;
@@ -1161,24 +1211,37 @@ static int bonus_update(void)
 
 static void bonus_render(void)
 {
-    if (s_bonPanel == BON_ROW_EXIT) return;
-    const int c = s_bonPanel - 1;
     const int listActive = (s_bonFocus == 1);
+    char value[24];
+    if (s_bonPanel == BON_ROW_EXIT) return;
     for (int row = 0; row < bonus_list_count(); row++) {
-        const int outfit = bonus_row_outfit(row);
         const int y = s_optKeyLabelY[row];
         const int lit = listActive && row == s_bonRow;
+        const char* name;
+        value[0] = 0;
         unsigned char col = lit ? 1 : 0;
-        const char* name = bonus_outfit_name(outfit);
-        const char* value = "";
-        if (bonus_outfit_available(c, outfit)) {
-            if (bonus_outfit_get(c) == outfit) value = "WORN";
-        } else if (bonus_outfit_installed(c, outfit)) {
-            name = "?????";                     // not unlocked yet
-            if (!lit) col = 0xF0;
+        if (s_bonPanel == BON_ROW_WEAPONS) {
+            if (bonus_weapon_unlocked(row)) {
+                name = bonus_weapon_name(row);
+                strcpy(value, bonus_weapon_enabled(row) ? "ON" : "OFF");
+            } else {
+                name = "?????";
+                if (!lit) col = 0xF0;
+            }
         } else {
-            value = "N/A";                      // its files are not installed
-            if (!lit) col = 0xF0;
+            const int c = s_bonPanel - 1;
+            const int outfit = bonus_row_outfit(row);
+            if (bonus_outfit_available(c, outfit)) {
+                name = bonus_outfit_name(outfit);
+                if (bonus_outfit_get(c) == outfit) strcpy(value, "WORN");
+            } else if (bonus_outfit_installed(c, outfit)) {
+                name = "?????";                         // not unlocked yet
+                if (!lit) col = 0xF0;
+            } else {
+                name = bonus_outfit_name(outfit);       // its files are not installed
+                strcpy(value, "N/A");
+                if (!lit) col = 0xF0;
+            }
         }
         opt_print(0xa2, y, col, name);
         if (value[0]) opt_print(314 - (int)strlen(value) * 8, y, col, value);

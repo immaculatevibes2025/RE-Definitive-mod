@@ -83,7 +83,7 @@ int __stdcall VideoDriver_ClearState348(void* obj, void* context);
 // formula - its largest index is 53 + 52 = 105 - only LoadEntityEMD's bonus
 // override does, by row number.
 // ============================================================================
-static const char g_emdPathTable[113][17] = {
+static const char g_emdPathTable[112][17] = {
     //  Player
     "enemy/char10.emd", // chris
     "enemy/char11.emd", // jill
@@ -205,9 +205,7 @@ static const char g_emdPathTable[113][17] = {
     "enemy/em1061.emd", // 109: Chris, Saturn exclusive outfit
     "enemy/em1161.emd", // 110: Jill, Saturn exclusive outfit
     "enemy/em1035.emd", // 111: Rebecca's DC outfit under the DC overlay's own
-                        //      name, for a tree migrated before the base copy;
-                        //      from the base tree, the mod's Saturn Jill
-    "enemy/em1034.emd", // 112: Chris, Saturn outfit (Definitive Mod, Saturn Extractor)
+                        //      name, for a tree migrated before the base copy
 };
 // The size is written as a literal above because tools/verify_saturn_models.py
 // and tools/verify_dc_entity_models.py find the table by its declaration.
@@ -832,10 +830,9 @@ void LoadEntityEMD(Entity* em, unsigned char entity_id)
     }
 
     if (saturnOutfit) {
-        // DC: the overlay ships its own EM1035, so the Saturn outfit is ST1034/5 there.
-        const char* satPath = g_bDcMode
-            ? ((g_playerEntity.id & 1) ? "enemy/st1035.emd" : "enemy/st1034.emd")
-            : ((g_playerEntity.id & 1) ? "enemy/em1035.emd" : "enemy/em1034.emd");
+        // The asset migrator's Saturn outfit (base tree, EM1061 / EM1161 - the
+        // same files the BONUS screen's SATURN uses).
+        const char* satPath = (g_playerEntity.id & 1) ? "enemy/em1161.emd" : "enemy/em1061.emd";
         if (mod_asset_exists(satPath)) {
             emdPath = satPath;
         }

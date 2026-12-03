@@ -86,8 +86,8 @@ Reload=0
 AlwaysUnlocked=0
 
 [Bonus]
-; 1 = every outfit on the title's BONUS screen can be worn without
-; finishing the game first (for testing). Nothing is saved as unlocked.
+; 1 = every outfit and bonus weapon on the title's BONUS screen is unlocked
+; without finishing the game first (for testing). Nothing is saved as unlocked.
 UnlockAll=0
 
 [Debug]

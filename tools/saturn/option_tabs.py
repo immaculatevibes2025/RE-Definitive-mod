@@ -8,7 +8,7 @@ in the art's own 3x7 lettering. KEYBOARD and EXIT are left as they are.
 
 With --bonus it builds the title
 screen's Bonus page instead (Bonus06m.tim from JOPT06.TIM): title BONUS,
-rows EXIT / CHRIS / JILL / REBECCA.
+rows EXIT / CHRIS / JILL / REBECCA / WEAPONS.
 
 Usage:  python3 option_tabs.py <in.tim> <out.tim> [--bonus]
 Needs numpy.
@@ -181,15 +181,12 @@ def main():
         return b
 
     if BONUS:
-        # Four rows; the fifth's 12 lines go under the title as its own
-        # background, so the rows start one row lower (y 29, OptionsMenu.cpp).
-        rows = [tab_row("EXIT"), tab_row("CHRIS"), tab_row("JILL"), tab_row("REBECCA")]
-        head = [old[2:3], old[11:26], old[2:11], old[2:5], orig[29:30, :W]]
+        rows = [tab_row("EXIT"), tab_row("CHRIS"), tab_row("JILL"),
+                tab_row("REBECCA"), tab_row("WEAPONS")]
     else:
         rows = [tab_row("EXIT"), tab_row("VIDEO", "SOUND"), tab_row("GAME PAD", "KEYBOARD"),
                 tab_row("GAMEPLAY"), tab_row("QUIT GAME")]
-        head = [old[2:3], old[11:26], orig[29:30, :W]]
-    new = np.concatenate(head + rows +
+    new = np.concatenate([old[2:3], old[11:26], orig[29:30, :W]] + rows +
                          [orig[58:59, :W], old[59:62], old[62:120], old[126:227]], 0)
     assert new.shape[0] == 240, new.shape
     px[:, :W] = new
