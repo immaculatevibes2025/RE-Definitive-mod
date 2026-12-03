@@ -12,6 +12,7 @@
 #include "../system/AssetPath.h"
 #include "../platform/platform.h"
 #include "BattleGame.h"       // Saturn Battle Game mod: the third title option
+#include "../system/ConfigFile.h" // Mod: the SATURN MODE switch saves Mode=
 
 // Mod: Saturn Battle Game - see g_titleTextPosTableBattle below.
 static int s_titleBattle = 0;     // 1 = BATTLE GAME is offered this visit
@@ -25,29 +26,60 @@ static int s_titleBattle = 0;     // 1 = BATTLE GAME is offered this visit
 // Without the sheet the title falls back to the fixed two/three-line cells.
 static int s_titleMenu = 0;       // 1 = the scrolling menu sheet is loaded
 static int s_dcSub = 0;           // DC: the difficulty submenu is up (its sheet now owns slot 13)
-static int s_titleItems[6];       // actions, in list order
+static int s_titleItems[7];       // actions, in list order
 static int s_titleItemCount = 0;
 static int s_titleScroll = 0;     // first visible list index
 #define TITLE_MENU_VISIBLE 3
 #define TITLE_ACTION_OPTIONS 4
 #define TITLE_ACTION_QUIT    5   // Mod: closes the game
 #define TITLE_ACTION_BONUS   6   // Mod: the Bonus screen (costumes, bonus weapons)
+#define TITLE_ACTION_MODE    7   // Mod: SATURN MODE (or DC / PC MODE back from it)
 
 extern void title_options_state(void);   // VideoMenu.cpp: the OPTIONS screen
 extern void title_bonus_state(void);     // VideoMenu.cpp: the BONUS screen
 
-// t_menu.tim from a title_menu.py that has the BONUS line (rows 160-182):
-// an older sheet leaves them empty, and the title then does without BONUS.
-static int title_sheet_has_bonus(const unsigned char* tim)
+// t_menu.tim from a title_menu.py that has the line at row y0 (BONUS 160,
+// SATURN MODE 184): an older sheet leaves those rows empty, and the title then
+// does without the item.
+static int title_sheet_has_line(const unsigned char* tim, int y0)
 {
     const unsigned int clutLen = *(const unsigned int*)(tim + 8);
     const unsigned char* pix = tim + 8 + clutLen + 12;      // 256 x 256 4bpp
-    for (int y = 160; y < 171; y++) {
+    for (int y = y0; y < y0 + 11; y++) {
         for (int x = 0; x < 128; x++) {
             if (pix[y * 128 + x] != 0) return 1;
         }
     }
     return 0;
+}
+
+// Mod: the mode switch. Outside Saturn mode it offers SATURN MODE once the
+// asset migrator has imported the SATURN folder; in Saturn mode it offers the
+// way back (DC MODE or PC MODE, [Game] ReturnMode). Either saves Mode= and
+// restarts the game: the mode is chosen at start-up (assets, fonts, tables).
+static int title_mode_switch_available(void)
+{
+    return g_bSaturnMode || AssetOverlayHasFile("SATURN", "Stage8/ROOM8010.RDT");
+}
+
+static int title_mode_switch_texv(int lit)
+{
+    const int y = !g_bSaturnMode ? 184 : (g_GameReturnMode == GAME_MODE_OG ? 232 : 208);
+    return lit ? y : y + 12;
+}
+
+static void title_mode_switch_state(void)
+{
+    int target;
+    if (g_bSaturnMode) {
+        target = g_GameReturnMode;
+    } else {
+        g_GameReturnMode = g_GameMode;      // come back to this one
+        target = GAME_MODE_SATURN;
+    }
+    ConfigFile_SaveGameSettings(target, GetAssetVersion());
+    plat_request_restart();
+    for (;;) Task_sleep(1);                 // the window closes; the new process starts
 }
 
 static int title_menu_index(int action)
@@ -97,6 +129,8 @@ static void title_menu_draw(unsigned char brightness, int selectedAction)
         const int line = s_titleItems[idx] - 1;          // sheet line 0..4
         const int texV = (s_titleItems[idx] == TITLE_ACTION_BONUS)
                              ? (idx == sel ? 160 : 172)      // BONUS (title_menu.py)
+                         : (s_titleItems[idx] == TITLE_ACTION_MODE)
+                             ? title_mode_switch_texv(idx == sel)
                              : (idx == sel ? 0 : 60) + line * 12;
         title_menu_strip(0, texV, 256, 11, -130, 41 + r * 18, brightness);
     }
@@ -359,13 +393,16 @@ void init_title_screen(void)
         // difficulty sheet is put back in slot 13 when NEW GAME opens it.
         const int battle = battle_title_option_available();
         if (LoadFile(GAME_DATA_ROOT "data\\t_menu.tim", g_TimImageBuffer__bitmap, 0x20) != (size_t)-1) {
-            const int bonus = title_sheet_has_bonus((const unsigned char*)g_TimImageBuffer__bitmap);
+            const int bonus = title_sheet_has_line((const unsigned char*)g_TimImageBuffer__bitmap, 160);
+            const int modeSwitch = title_sheet_has_line((const unsigned char*)g_TimImageBuffer__bitmap, 184) &&
+                                   title_mode_switch_available();
             LoadTexturePage(g_TimImageBuffer__bitmap, TITLE_BATTLE_BANK, 0, 13, 0, 0, 0, 0);
             s_titleMenu = 1;
             s_titleBattle = battle;
             s_titleItems[s_titleItemCount++] = 1;
             s_titleItems[s_titleItemCount++] = 2;
             if (battle) s_titleItems[s_titleItemCount++] = 3;
+            if (modeSwitch) s_titleItems[s_titleItemCount++] = TITLE_ACTION_MODE;
             if (bonus) s_titleItems[s_titleItemCount++] = TITLE_ACTION_BONUS;
             s_titleItems[s_titleItemCount++] = TITLE_ACTION_OPTIONS;
             s_titleItems[s_titleItemCount++] = TITLE_ACTION_QUIT;
@@ -497,7 +534,7 @@ void UpdateTitleTextSprite(unsigned char brightness, unsigned char selectionId)
     }
 
     // Mod: the scrolling menu draws the whole list itself.
-    if (s_titleMenu && !s_dcSub && selectionId >= 1 && selectionId <= TITLE_ACTION_BONUS) {
+    if (s_titleMenu && !s_dcSub && selectionId >= 1 && selectionId <= TITLE_ACTION_MODE) {
         title_menu_draw(brightness, selectionId);
         return;
     }
@@ -683,7 +720,8 @@ void update_title_options(void)
 			}
 			// Mod: no "Resident Evil" call for OPTIONS or BONUS.
 			if (!(s_titleMenu && (g_titleSelectionId == TITLE_ACTION_OPTIONS ||
-			                      g_titleSelectionId == TITLE_ACTION_BONUS))) {
+			                      g_titleSelectionId == TITLE_ACTION_BONUS ||
+			                      g_titleSelectionId == TITLE_ACTION_MODE))) {
 				play_sfx(SFX_BANKS, SFX_TITLE_EVIL01);
 				play_sfx(SFX_BANKS, 1); // null sfx
 			}
@@ -958,6 +996,11 @@ void title_state(void)
         if (g_titleSelectionId == TITLE_ACTION_BONUS) {
             nullsub_0047eb80();
             Task_chain((void*)title_bonus_state);
+            return;
+        }
+        if (g_titleSelectionId == TITLE_ACTION_MODE) {
+            nullsub_0047eb80();
+            Task_chain((void*)title_mode_switch_state);
             return;
         }
         if (g_titleSelectionId == TITLE_ACTION_QUIT) {

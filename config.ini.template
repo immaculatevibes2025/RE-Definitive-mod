@@ -53,6 +53,9 @@ Path=
 
 [Game]
 Mode=OG
+; Mod: where the title's DC MODE / PC MODE switch returns to from SATURN
+; (OG or DC); set by choosing SATURN MODE on the title.
+ReturnMode=DC
 ; OG = the PC release (default); DC = the PS1 Director's Cut overlay;
 ; SATURN = the Sega Saturn release (needs the SATURN/ folder from the migrator).
 ; DC enables the PS1 staff-credit overlay automatically. Set this to 1 to use it

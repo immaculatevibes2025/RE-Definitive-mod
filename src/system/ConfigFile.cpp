@@ -22,6 +22,10 @@
 #define kPathSep '/'
 #endif
 
+// Mod: the mode the title's mode switch goes back to from Mode=SATURN
+// (TitleScreen.cpp). Set when SATURN MODE is chosen; read from [Game] ReturnMode.
+int g_GameReturnMode = GAME_MODE_DC;
+
 namespace {
 
 char s_path[260];
@@ -72,7 +76,9 @@ const OwnedKey kGameKeys[] = {
     { "Game",   "BattleGame" },
     { "Game",   "WesternDifficulty" },
     { "Textures", "HdTextures" },
+    { "Game",   "ReturnMode" },     // Mod: the title's DC MODE / PC MODE target
 };
+
 
 // -1 = not chosen in the menu: write what is running.
 int s_hdTexturesPending = -1;
@@ -655,6 +661,16 @@ BOOL ConfigFile_Load(void)
         g_GameMode = ReadInt(path, "Game", "DcMode", 0) ? GAME_MODE_DC
                                                         : GAME_MODE_OG;
     }
+    // Mod: where the title's mode switch returns to from Saturn mode. Never
+    // Saturn itself; without the key, the DC when its folder is there.
+    if (ReadValue(path, "Game", "ReturnMode", modeName, sizeof(modeName))) {
+        g_GameReturnMode = ParseGameMode(modeName);
+    } else {
+        g_GameReturnMode = (g_GameMode == GAME_MODE_SATURN) ? GAME_MODE_DC : g_GameMode;
+    }
+    if (g_GameReturnMode != GAME_MODE_OG && g_GameReturnMode != GAME_MODE_DC) {
+        g_GameReturnMode = GAME_MODE_DC;
+    }
     // OG uses no overlay; every other mode overlays a folder of its own name.
     SetAssetMode(g_GameMode == GAME_MODE_OG ? "" : GameModeName(g_GameMode));
     g_bPs1EndingCredits = ReadInt(path, "Game", "Ps1EndingCredits", 0) != 0;
@@ -792,6 +808,7 @@ static void SaveKeys(BOOL gameSettings, int gameMode, int regionJpn)
         snprintf(game[6], sizeof(game[6]), "%d", g_bWesternDifficultyOption ? 1 : 0);
         snprintf(game[7], sizeof(game[7]), "%d",
                  s_hdTexturesPending >= 0 ? s_hdTexturesPending : (HdTextures_ReplaceEnabled() ? 1 : 0));
+        snprintf(game[8], sizeof(game[8]), "%s", GameModeName(g_GameReturnMode));
         for (int i = 0; i < kGameKeyCount; ++i) {
             SetValue(kGameKeys[i].section, kGameKeys[i].key, game[i], lines, &count);
         }

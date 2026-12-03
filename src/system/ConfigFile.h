@@ -38,6 +38,7 @@ void ConfigFile_Save(void);
 // the mode and region it started with. Everything ConfigFile_Save() writes is
 // included.
 void ConfigFile_SaveGameSettings(int gameMode, int regionJpn);
+extern int g_GameReturnMode;     // Mod: [Game] ReturnMode, the title's way back from Saturn mode
 
 // The [Textures] HdTextures value ConfigFile_SaveGameSettings() writes. Like
 // Mode and Region it only takes effect on the next start, so the running

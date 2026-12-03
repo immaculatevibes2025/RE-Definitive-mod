@@ -17,6 +17,9 @@ option, lit and unlit, the two copyright lines, and two arrows:
     rows  96-104  copyright line 1        rows 108-116  copyright line 2
     rows 120-124  up arrow (x 0-8)        rows 128-132  down arrow (x 0-8)
     rows 160-170  BONUS        lit        rows 172-182  BONUS        unlit
+    rows 184-194  SATURN MODE  lit        rows 196-206  SATURN MODE  unlit
+    rows 208-218  DC MODE      lit        rows 220-230  DC MODE      unlit
+    rows 232-242  PC MODE      lit        rows 244-254  PC MODE      unlit
 
 Lit = colours 1 (face) / 2 (edge), unlit = 2 / 3, as in the original cells.
 Every word is centred on x 128.
@@ -129,6 +132,21 @@ def main():
                       g(press, 64, 73)],
                      [2, 2, 2, 2])
 
+    # SATURN MODE / DC MODE / PC MODE: the title's mode switch. M is GAME's,
+    # D is LOAD's, and C is an O opened on its right (the art has no big C).
+    sp = np.zeros((LINE_H, 15), np.uint8)
+    m_, d_, e_ = g(new_on, 157, 169), g(load_on, 110, 119), g(press, 53, 61)
+    c_ = o.copy()
+    c_[3:8, 7:] = 0
+    mode_word = [m_, o, d_, e_]
+    def mode_line(first):
+        return assemble(first + [sp] + mode_word,
+                        [2] * (len(first) - 1) + [0, 0, 2, 2, 2])
+    saturn_mode = mode_line([g(press, 94, 103), g(press, 117, 127), g(press, 106, 114),
+                             g(press, 171, 180), g(press, 130, 139), g(press, 217, 226)])
+    dc_mode = mode_line([d_, c_])
+    pc_mode = mode_line([g(press, 30, 39), c_])
+
     lines = [recentre(new_on), recentre(load_on), battle, options, recentre(quit_)]
 
     # Layout (5 lines): lit at k*12, unlit at 60 + k*12, copyright 120 / 132,
@@ -151,6 +169,11 @@ def main():
     # lit at 160, unlit at 172.
     out[160:160 + LINE_H] = bonus
     out[172:172 + LINE_H] = dim(bonus)
+    # The mode switch, lit / unlit: SATURN MODE 184 / 196, DC MODE 208 / 220,
+    # PC MODE 232 / 244.
+    for y, line in ((184, saturn_mode), (208, dc_mode), (232, pc_mode)):
+        out[y:y + LINE_H] = line
+        out[y + 12:y + 12 + LINE_H] = dim(line)
 
     write_tim(dst, clut, out)
     print("wrote", dst)
