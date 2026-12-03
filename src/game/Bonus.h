@@ -60,7 +60,8 @@
 #define EMD_ROW_SATURN_CHRIS       109   // enemy/em1061.emd
 #define EMD_ROW_SATURN_JILL        110   // enemy/em1161.emd
 #define EMD_ROW_DC_REBECCA_OVERLAY 111   // enemy/em1035.emd, the DC overlay's own name
-#define EMD_ROW_COUNT              112
+#define EMD_ROW_MOD_SATURN_CHRIS   112   // enemy/em1034.emd, the Saturn Extractor's Chris (Definitive Mod)
+#define EMD_ROW_COUNT              113
 
 // Where an outfit's model is: a g_emdPathTable row, and the tree it must be
 // read from. `overlay` is "" for the base tree and never NULL - the load has to
@@ -87,6 +88,7 @@ const char* bonus_character_name(int character);
 int  bonus_outfit_available(int character, int outfit);
 // 1 when this character has such an outfit at all (unlocked or not).
 int  bonus_outfit_exists(int character, int outfit);
+int  bonus_outfit_installed(int character, int outfit);   // Mod: its files are on disk
 int  bonus_outfit_get(int character);
 void bonus_outfit_set(int character, int outfit);
 // The model of one outfit, for the options page's preview. 0 when the outfit

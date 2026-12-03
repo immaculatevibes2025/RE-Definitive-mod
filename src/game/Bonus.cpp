@@ -114,37 +114,41 @@ const char* bonus_character_name(int character)
 }
 
 // One candidate location of an outfit's model: the row, the tree and the file
-// to probe there. Two per outfit at most: the migrated base-tree copy first,
-// then the release's own overlay for a tree migrated before the copy existed.
+// to probe there. Up to three per outfit, tried in order: for Saturn, the
+// Definitive Mod's own (the Saturn Extractor's em1034 / em1035), then the
+// migrated base-tree copy, then the release's own overlay.
 struct OutfitSource {
     int         row;        // g_emdPathTable row, -1 ends the list
     const char* overlay;    // "" = base tree
     const char* probe;      // path relative to that tree
 };
+#define OUTFIT_SOURCES 3
 struct OutfitDef {
-    OutfitSource src[2];
+    OutfitSource src[OUTFIT_SOURCES];
 };
 
 #define NO_SOURCE   { -1, "", "" }
-#define NO_OUTFIT   { { NO_SOURCE, NO_SOURCE } }
+#define NO_OUTFIT   { { NO_SOURCE, NO_SOURCE, NO_SOURCE } }
 
 static const OutfitDef kOutfits[BONUS_CHAR_COUNT][BONUS_OUTFIT_COUNT] = {
     {   // Chris
         NO_OUTFIT,
-        { { { EMD_ROW_CHRIS_ALT1,   "",       "Enemy/EM1030.EMD" }, NO_SOURCE } },
-        { { { EMD_ROW_CHRIS_PC,     "",       "Enemy/EM1032.EMD" }, NO_SOURCE } },
+        { { { EMD_ROW_CHRIS_ALT1,   "",       "Enemy/EM1030.EMD" }, NO_SOURCE, NO_SOURCE } },
+        { { { EMD_ROW_CHRIS_PC,     "",       "Enemy/EM1032.EMD" }, NO_SOURCE, NO_SOURCE } },
         { { { EMD_ROW_DC_CHRIS,     "",       "Enemy/EM1052.EMD" },
-            { EMD_ROW_CHRIS_PC,     "DC",     "Enemy/EM1032.EMD" } } },
-        { { { EMD_ROW_SATURN_CHRIS, "",       "Enemy/EM1061.EMD" },
+            { EMD_ROW_CHRIS_PC,     "DC",     "Enemy/EM1032.EMD" }, NO_SOURCE } },
+        { { { EMD_ROW_MOD_SATURN_CHRIS, "",   "Enemy/EM1034.EMD" },
+            { EMD_ROW_SATURN_CHRIS, "",       "Enemy/EM1061.EMD" },
             { EMD_ROW_SATURN_CHRIS, "SATURN", "Enemy/EM1061.EMD" } } },
     },
     {   // Jill
         NO_OUTFIT,
-        { { { EMD_ROW_JILL_ALT1,    "",       "Enemy/EM1031.EMD" }, NO_SOURCE } },
-        { { { EMD_ROW_JILL_PC,      "",       "Enemy/EM1033.EMD" }, NO_SOURCE } },
+        { { { EMD_ROW_JILL_ALT1,    "",       "Enemy/EM1031.EMD" }, NO_SOURCE, NO_SOURCE } },
+        { { { EMD_ROW_JILL_PC,      "",       "Enemy/EM1033.EMD" }, NO_SOURCE, NO_SOURCE } },
         { { { EMD_ROW_DC_JILL,      "",       "Enemy/EM1053.EMD" },
-            { EMD_ROW_JILL_PC,      "DC",     "Enemy/EM1033.EMD" } } },
-        { { { EMD_ROW_SATURN_JILL,  "",       "Enemy/EM1161.EMD" },
+            { EMD_ROW_JILL_PC,      "DC",     "Enemy/EM1033.EMD" }, NO_SOURCE } },
+        { { { EMD_ROW_DC_REBECCA_OVERLAY, "", "Enemy/EM1035.EMD" },   // the base tree's: the mod's Saturn Jill
+            { EMD_ROW_SATURN_JILL,  "",       "Enemy/EM1161.EMD" },
             { EMD_ROW_SATURN_JILL,  "SATURN", "Enemy/EM1161.EMD" } } },
     },
     {   // Rebecca: only the Director's Cut drew her a second outfit
@@ -152,13 +156,13 @@ static const OutfitDef kOutfits[BONUS_CHAR_COUNT][BONUS_OUTFIT_COUNT] = {
         NO_OUTFIT,
         NO_OUTFIT,
         { { { EMD_ROW_DC_REBECCA,         "",   "Enemy/EM1055.EMD" },
-            { EMD_ROW_DC_REBECCA_OVERLAY, "DC", "Enemy/EM1035.EMD" } } },
+            { EMD_ROW_DC_REBECCA_OVERLAY, "DC", "Enemy/EM1035.EMD" }, NO_SOURCE } },
         NO_OUTFIT,
     },
 };
 
-// Which source of each outfit is on disk: -1 = not probed, 0/1 = that source,
-// 2 = neither. Probing is a couple of fopen calls, cached because the options
+// Which source of each outfit is on disk: -1 = not probed, 0-2 = that source,
+// OUTFIT_SOURCES = none. Probing is a couple of fopen calls, cached because the options
 // page asks every frame.
 static signed char s_outfitSource[BONUS_CHAR_COUNT][BONUS_OUTFIT_COUNT];
 static int s_probed = 0;
@@ -176,8 +180,8 @@ static int outfit_source(int character, int outfit)
     }
     signed char* slot = &s_outfitSource[character][outfit];
     if (*slot < 0) {
-        *slot = 2;
-        for (int i = 0; i < 2; i++) {
+        *slot = OUTFIT_SOURCES;
+        for (int i = 0; i < OUTFIT_SOURCES; i++) {
             const OutfitSource& s = kOutfits[character][outfit].src[i];
             if (s.row < 0) break;
             const int present = s.overlay[0] != '\0' ? AssetOverlayHasFile(s.overlay, s.probe)
@@ -203,7 +207,7 @@ int bonus_outfit_model(int character, int outfit, BonusModel* out)
 {
     if (!bonus_outfit_exists(character, outfit) || outfit == BONUS_OUTFIT_DEFAULT) return 0;
     const int src = outfit_source(character, outfit);
-    if (src > 1) return 0;
+    if (src >= OUTFIT_SOURCES) return 0;
     if (out != NULL) {
         out->row = kOutfits[character][outfit].src[src].row;
         out->overlay = kOutfits[character][outfit].src[src].overlay;
@@ -214,6 +218,14 @@ int bonus_outfit_model(int character, int outfit, BonusModel* out)
 // Mod: config.ini [Bonus] UnlockAll=1 - every installed outfit can be worn,
 // for testing. Only read here: bonus.dat's unlock bits are left as they are.
 bool g_bBonusUnlockAll = false;
+
+// Mod: one of the outfit's model files is on disk (locked or not).
+int bonus_outfit_installed(int character, int outfit)
+{
+    if (!bonus_outfit_exists(character, outfit)) return 0;
+    if (outfit == BONUS_OUTFIT_DEFAULT) return 1;
+    return outfit_source(character, outfit) < OUTFIT_SOURCES;
+}
 
 int bonus_outfit_available(int character, int outfit)
 {
