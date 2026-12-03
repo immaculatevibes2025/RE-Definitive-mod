@@ -491,6 +491,11 @@ void ConfigFile_EnsureExists(void)
         "[BattleGame]\n"
         "AlwaysUnlocked=0\n"
         "\n"
+        "[Bonus]\n"
+        "; 1 = every outfit on the title's BONUS screen can be worn without\n"
+        "; finishing the game first (for testing). Nothing is saved as unlocked.\n"
+        "UnlockAll=0\n"
+        "\n"
         "[Debug]\n"
         "; Master switch for the port-added debug features: F1 debug menu, F6\n"
         "; texture viewer, F8 collision overlay. 0 = off, 1 = on.\n"
@@ -667,6 +672,11 @@ BOOL ConfigFile_Load(void)
     // Mod: the Saturn Battle Game is offered on the title once the game has
     // been cleared; this offers it regardless (BattleGame.cpp).
     g_bBattleAlwaysUnlocked = ReadInt(path, "BattleGame", "AlwaysUnlocked", 0) != 0;
+    {
+        extern bool g_bBonusUnlockAll;      // Bonus.cpp
+        g_bBonusUnlockAll = ReadInt(path, "Bonus", "UnlockAll", 0) != 0;
+        if (g_bBonusUnlockAll) dbg_printf("[CONFIG] bonus: every outfit unlocked\n");
+    }
     {
         extern bool g_bBattleInvincible;    // BattleGame.cpp
         g_bBattleInvincible = ReadInt(path, "BattleGame", "Invincible", 0) != 0;

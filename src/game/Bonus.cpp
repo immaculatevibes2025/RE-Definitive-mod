@@ -211,12 +211,16 @@ int bonus_outfit_model(int character, int outfit, BonusModel* out)
     return 1;
 }
 
+// Mod: config.ini [Bonus] UnlockAll=1 - every installed outfit can be worn,
+// for testing. Only read here: bonus.dat's unlock bits are left as they are.
+bool g_bBonusUnlockAll = false;
+
 int bonus_outfit_available(int character, int outfit)
 {
     bonus_load();
     if (!bonus_outfit_exists(character, outfit)) return 0;
     if (outfit == BONUS_OUTFIT_DEFAULT) return 1;
-    if ((s_outfitUnlocked & (1 << outfit)) == 0) return 0;
+    if (!g_bBonusUnlockAll && (s_outfitUnlocked & (1 << outfit)) == 0) return 0;
     return bonus_outfit_model(character, outfit, NULL);
 }
 
