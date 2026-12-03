@@ -53,13 +53,13 @@ Path=
 
 [Game]
 Mode=OG
-; Mod: where the title's DC MODE / PC MODE switch returns to from SATURN
-; (OG or DC); set by choosing SATURN MODE on the title.
-ReturnMode=DC
 ; OG = the PC release (default); DC = the PS1 Director's Cut overlay;
 ; SATURN = the Sega Saturn release (needs the SATURN/ folder from the migrator).
 ; DC enables the PS1 staff-credit overlay automatically. Set this to 1 to use it
 ; with OG assets when DATA\STAFF.STF, DATA\STAFF2.STF and DATA\BIO.TIM are present.
+; Mod: where the title's DC MODE / PC MODE switch returns to from SATURN
+; (OG or DC); set by choosing SATURN MODE on the title.
+ReturnMode=DC
 Ps1EndingCredits=0
 ; Set to 1 to let the movies the original leaves unskippable (the endings, the
 ; staff rolls, DMF and DME) be skipped with the usual buttons like any other FMV.
