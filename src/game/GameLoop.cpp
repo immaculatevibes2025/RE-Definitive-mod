@@ -22,6 +22,9 @@
 #include "../DebugPrint.h"
 #include "../system/AssetPath.h"
 #include "BattleGame.h"       // battle_frame (Saturn Battle Game mod)
+#include "saturn/SaturnRoomObjects.h"
+#include "saturn/SaturnBattle.h"
+#include "saturn/SaturnTyrant.h"
 
 // Forward declarations for functions only used within game_loop
 extern void FUN_00473f10(int* baseAddr, unsigned int bitIndex);
@@ -52,6 +55,12 @@ int game_loop(void)
     while ((g_menu_choice_id & 0x80) != 0) {
         Task_sleep(1);
     }
+
+    // Sega Saturn Battle Game: the run clock starts here, once the opening
+    // message has closed. GAME5's start-up ends with the same wait - it spins
+    // on bit 7 of 0x002F8665, its g_menu_choice_id, at 0x0602CF0A-0x0602CF16 -
+    // and raises the clock bit after it (0x0602CF3C). No-op outside a run.
+    saturn_battle_clock_run(1);
 
     // 0x00480b53: Mark gameplay active
     g_main_state_flags |= MSF_GAMEPLAY_ACTIVE;
@@ -195,7 +204,7 @@ LAB_00480d7c:
                 // fires the script's event branch (fade-out, cutscene) the
                 // moment a bit is toggled, blacking the background.
                 // g_debugMenuOpen stays 0 while debug features are disabled.
-                if (g_debugMenuOpen == 0 && g_videoMenuOpen == 0) {
+                if (g_debugMenuOpen == 0) {
                     run_command_functions((unsigned short*)g_RoomScdOpcodes);
                     room_events_check();
                     room_state_reset();
@@ -270,13 +279,6 @@ LAB_00480d7c:
                     g_debugMenuOpen = 0;
                 }
 
-                // Port-added: F2 opens the Video Options overlay
-                // (VideoMenu.cpp). It pauses exactly like the debug menu -
-                // every pause check below reads g_videoMenuOpen beside
-                // g_debugMenuOpen - and stays shut while that menu is up.
-                // Mod: the F2 overlay is retired - video settings now live
-                // in Option Mode's VIDEO tab.
-                g_videoMenuOpen = 0;
                 if (((g_playerEntity.isBeingAttackedFlag == 0) &&
                      ((g_message_flags & 0x100) != 0) &&
                      ((g_message_flags & 0x40) != 0) &&
@@ -309,7 +311,7 @@ LAB_00480e89:
                 // enemy is dead by then, but a dead Tyrant keeps drawing its
                 // death debris (the blown-off joints, heart, claw trail) from
                 // its own update - the ending shows only the player.
-                if (g_debugMenuOpen == 0 && g_videoMenuOpen == 0 && g_battleEndingCam == 0) {
+                if (g_debugMenuOpen == 0 && g_battleEndingCam == 0) {
                     update_entities();
                 }
 
@@ -318,6 +320,11 @@ LAB_00480e89:
                 {
                     g_PlayerDpadHeld &= 0xC000;
                     g_PlayerDpadPressed &= 0xC000;
+                }
+
+                // Sega Saturn additions (capsule collision, Battle Game run).
+                if (g_bSaturnMode && saturn_game_loop_update()) {
+                    return 1;
                 }
 
                 // 0x00480ebd-0x00480ecf: Player animation and position update
@@ -331,17 +338,20 @@ LAB_00480e89:
                 // queue only holds the menu box + text (drawn over the last
                 // presented frame) and nothing draws on top of the menu.
                 // g_debugMenuOpen stays 0 while debug features are disabled.
-                if (g_debugMenuOpen == 0 && g_videoMenuOpen == 0) {
+                if (g_debugMenuOpen == 0) {
                     // Mod: the Battle Game's ending shot draws the player and
                     // nothing else - no fade sprites (shadows, blood pools), no
                     // room objects, no enemies, no 2D effects, no room masks.
                     if (g_battleEndingCam == 0) {
                         DrawFadeSpr();
                     }
+                    if (g_bSaturnMode) saturn_room_objects_update();
+
                     update_room_objects();
 
                     // 0x00480ed4: Draw the room's own 3D objects (omodels + item models)
-                    if (g_dwRoomObjectRenderEnabled != 0 && g_battleEndingCam == 0) {
+                    if (g_dwRoomObjectRenderEnabled != 0 && g_battleEndingCam == 0 &&
+                        !(g_bSaturnMode && saturn_room_objects_hidden())) {
                         render_room_objects();
                     }
 
@@ -402,7 +412,7 @@ LAB_00480e89:
 
                 // Mod: Saturn Battle Game - timer, HUD, room clear / next room,
                 // the results at the end. Paused with the rest of the game.
-                if (g_debugMenuOpen == 0 && g_videoMenuOpen == 0) {
+                if (g_debugMenuOpen == 0) {
                     battle_frame();
                 }
 
@@ -414,6 +424,12 @@ LAB_00480e89:
                 }
             }
             else {
+                // Battle mode has no self-destruct timer. Rejoin the normal
+                // gameplay path so the run clock is drawn alongside the room,
+                // rather than falling through to the explosion countdown.
+                if (g_bSaturnMode && g_saturnBattleActive) {
+                    goto LAB_00480d7c;
+                }
                 // ----- Countdown timer active (self-destruct sequence) -----
                 if (g_CountdownTimer != 180) {
                     // 0x00480cb4-0x00480d7c: Display countdown timer.
@@ -608,7 +624,8 @@ void check_menus_state(void)
         // Option Mode requested (START+bit8 combo detected in game_loop)
         g_main_state_flags &= ~MSF_OPTIONS_REQUEST;
         g_loadSaveStateFlag = 1;
-        // 0x00481621: PUSH 0x4761b0 (options_menu)
+        // 0x00481621: PUSH 0x4761b0 (options_menu). Definitive Mod: the
+        // original option screen with its VIDEO tab (OptionsMenu.cpp).
         Task_execute(1, (void*)options_menu);
     } else {
         // 0x00481628: PUSH 0x463710 (main_menu)
