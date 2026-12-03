@@ -61,6 +61,13 @@
 // (stage 3 in 1-index). Hunters anywhere else in the campaign stay stock.
 #define SATURN_TICK_STAGE             2
 
+// Mod: where the Tick replaces the Hunter - its stage, or (Definitive Mod)
+// the Battle Game with [BattleGame] Ticks=1, so the two Ticks can be compared
+// in the same arenas: this one in Saturn mode, the mod's own elsewhere.
+extern int g_battleActive;      // BattleGame.cpp
+extern bool g_bBattleTicks;     // Globals.cpp, [BattleGame] Ticks
+#define saturn_tick_stage() (g_stageId == SATURN_TICK_STAGE || (g_battleActive && g_bBattleTicks))
+
 // The Saturn's alternate outfits. The Saturn calls its files EM1030..EM1033 - the
 // OG's and the DC's own alternate-outfit names, which are different models - so
 // the migrator writes them as EM1060/EM1061 (Chris) and EM1160/EM1161 (Jill) and

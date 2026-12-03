@@ -85,7 +85,7 @@ unsigned char saturn_emd_model_index(unsigned char modelIndex)
     // same 0-indexed stage the Saturn's `0x002F8660` holds, and Saturn mode has
     // no arrange stages, so no room_file_stage() fold is wanted here: the test
     // is against the stage the game is actually in.
-    if (modelIndex == SATURN_EMD_INDEX_HUNTER && g_stageId == SATURN_TICK_STAGE) {
+    if (modelIndex == SATURN_EMD_INDEX_HUNTER && saturn_tick_stage()) {
         return SATURN_EMD_INDEX_TICK;
     }
     return modelIndex;
@@ -100,7 +100,7 @@ const char* saturn_tick_snd_name(int slot, const char* baseName, const char* con
         "Tk_land",  "Tk_smash", "Tk_dam",  "Tk_Nout",
         "Tk_stuck",
     };
-    if (g_stageId != SATURN_TICK_STAGE || slot < 0 || slot >= 9) return NULL;
+    if (!saturn_tick_stage() || slot < 0 || slot >= 9) return NULL;
     // Slot 8 is empty on the PC (nothing to key on), and the stab's floor strike
     // (Snd_em(8)) needs it. Only a room whose row is the Hunter's gets it.
     if (slot == 8) {
